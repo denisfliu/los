@@ -407,6 +407,10 @@ html[data-layout="mobile"] #cluepanel .cluehead::before {{
 .srow .m.bm {{ font-size: 12px; letter-spacing: 1px; white-space: nowrap; text-align: right; }}
 .srow .m.bm .x {{ color: var(--warn); }}
 .qtext .unheard {{ color: var(--muted); }}
+/* Word fade-in (Reading drawer: Word fade; reader.js wordFade) */
+.fw {{ animation-timing-function: cubic-bezier(.2, .6, .35, 1); animation-fill-mode: both; }}
+.fw-soft {{ animation-name: fwSoft; }}
+@keyframes fwSoft {{ from {{ opacity: 0; }} }}
 .qtext .buzzmark {{
   display: inline-block; font-size: 10px; font-weight: var(--fontWeightSemibold); letter-spacing: 0.04em; line-height: 1.5;
   color: var(--colorNeutralForegroundOnBrand); background: var(--colorBrandBackground); border-radius: var(--borderRadiusMedium); padding: 0 5px; margin: 0 4px;
@@ -423,7 +427,6 @@ html[data-layout="mobile"] #cluepanel .cluehead::before {{
   padding: 0.12rem 0.6rem; margin-bottom: 0.55rem;
 }}
 .skiptoggle:hover {{ color: var(--text); border-color: var(--muted); }}
-.taplookup {{ margin-top: 8px; font-size: 13px; }}
 
 .pvsrc {{ font-size: 13px; color: var(--muted); margin-top: 8px; }}
 .railempty {{ font-size: 13px; color: var(--muted); padding: 14px 0; line-height: 1.45; }}
@@ -832,7 +835,6 @@ html[data-layout="mobile"] .qh-meta {{ display: none; }}
         </div>
         <div class="qtext" id="qtext"></div>
         <div class="liveans" id="liveans" hidden aria-live="polite"></div>
-        <div class="hint taplookup" id="taplookup" style="display:none">Tap any sentence to find similar clues from other questions.</div>
         <div class="answerrow" id="answerrow">
           <fluent-text-input id="answerinput" control-size="large" placeholder="Answer&hellip;" autocomplete="off" spellcheck="false" aria-label="Your answer"></fluent-text-input>
         </div>
@@ -995,6 +997,13 @@ html[data-layout="mobile"] .qh-meta {{ display: none; }}
     <div class="hint t-only" id="scorehint" style="display:none">Only sentences containing musical notation (note runs) are revealed; other clues collapse into tappable pills. The scope narrows to questions with notation, and read-aloud is unavailable in this mode.</div>
     <fluent-field label-position="above"><label slot="label"><span>Text size: <span class="val" id="fsizeval"></span></span></label>
       <fluent-slider slot="input" id="fsize" min="13" max="28"></fluent-slider></fluent-field>
+    <fluent-field label-position="above" class="t-only"><label slot="label">Word fade</label>
+      <fluent-radio-group slot="input" id="wordfade" orientation="horizontal" name="wordfade">
+        <fluent-field label-position="after"><label slot="label">None</label><fluent-radio slot="input" value="none"></fluent-radio></fluent-field>
+        <fluent-field label-position="after"><label slot="label">Soft</label><fluent-radio slot="input" value="soft"></fluent-radio></fluent-field>
+        <fluent-field label-position="after"><label slot="label">Trail</label><fluent-radio slot="input" value="trail"></fluent-radio></fluent-field>
+      </fluent-radio-group></fluent-field>
+    <fluent-field class="sw t-only" label-position="before"><label slot="label">Cursor</label><fluent-switch slot="input" id="caret"></fluent-switch></fluent-field>
     <fluent-field class="sw t-only" label-position="before" id="voicetoggle"><label slot="label">Read aloud (voice)</label><fluent-switch slot="input" id="voice"></fluent-switch></fluent-field>
     <div id="voicerow" class="t-only" style="display:none">
       <fluent-field label-position="above"><label slot="label"><span>Voice speed: <span class="val" id="vrateval"></span></span></label>

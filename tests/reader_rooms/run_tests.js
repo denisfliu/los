@@ -294,6 +294,7 @@ const { buildUnits, slowSpans, SLOW_FACTOR } = globalThis.qbRevealUnits;
   slice('// An uploaded packet\'s row keeps', '\nfunction recordBonus'),
   slice('function qhistResult(', '\nfunction qhistAdd('),
   slice('function pillLabels()', '\nfunction syncPills()'),
+  slice('// Word fade-in (Reading drawer', '\n// Thin reading-progress line'),
   slice('function prefsObject()', '\n// Sentences-read control'),
   slice('const QB_CATS', '\nconst QB_ALTS'),
   slice('/* ---------- uploaded packets', '\nfunction prefetchNext()'),
