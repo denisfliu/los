@@ -57,6 +57,7 @@ function $(id) {
   });
   return __els.get(id);
 }
+function fv(id) { return String($(id).value ?? ''); }
 
 let __status = null;
 function setStatus(cls, text) { __status = { cls, text }; }
@@ -70,6 +71,7 @@ function audioWordIdx() { return wordIdx; }
 function showJudge(res) { __calls.push('showJudge:' + res); }
 function answerKey(a, as) { return as || a || null; }
 function saveLog() {}
+function bonusLive() { return false; }
 `;
 
 const code = [

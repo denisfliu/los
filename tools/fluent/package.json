@@ -1,0 +1,10 @@
+{
+  "name": "los-fluent",
+  "private": true,
+  "description": "Builds lib/js/fluent.js: the Fluent 2 web components the reader uses, plus its theme. Run ./build.sh after changing entry.js or the pinned versions.",
+  "devDependencies": {
+    "@fluentui/tokens": "1.0.0-alpha.25",
+    "@fluentui/web-components": "3.3.0",
+    "esbuild": "0.25.12"
+  }
+}

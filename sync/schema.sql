@@ -8,14 +8,14 @@ CREATE TABLE IF NOT EXISTS users (
   attempts_count INTEGER NOT NULL DEFAULT 0
 );
 
--- Append-only attempt log, one row per LOG entry from reader.js.
+-- Append-only attempt log, one row per LOG (tossup) or BLOG (bonus) entry from reader.js.
 -- seq is the delta-sync cursor: clients pull "rows with seq > N", which is
 -- immune to client clock skew (ts is client-reported and only used for
 -- idempotent dedup via the UNIQUE constraint).
 CREATE TABLE IF NOT EXISTS attempts (
   seq INTEGER PRIMARY KEY AUTOINCREMENT,
   uid TEXT NOT NULL,
-  qid TEXT NOT NULL,                 -- qbreader question _id
+  qid TEXT NOT NULL,                 -- qbreader question _id ("b:" + _id for a bonus)
   ts REAL NOT NULL,                  -- client Date.now() at record time
   data TEXT NOT NULL,                -- the full LOG record as JSON
   UNIQUE (uid, qid, ts)

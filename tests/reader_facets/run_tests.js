@@ -3,7 +3,8 @@
 // toggleAlt / pruneOrphanedPicks), group picks narrowing only their own
 // unit (secPass / groupModel), the migration of pre-picker saved scopes,
 // and set mode (rowInScope's set + packet range, setOrder, playedCodes),
-// and list mode (parseListText, rowInScope's list, listOrder).
+// and list mode (parseListText, rowInScope's list, listOrder), and the
+// same scope over the bonuses table (Bonuses toggle; listKinds).
 // Executes the REAL functions sliced out of reader.js against a synthetic
 // catalog. Run: node tests/reader_facets/run_tests.js
 'use strict';
@@ -22,11 +23,13 @@ function slice(startMarker, endMarker) {
 const code = [
   'let CAT = null;',
   'let ID2ROW = null;',
+  'let room = null;',
   slice('const filters = {', '\n// Subcategories whose'),
   slice('let SUBTYPED_SUBS = null;', '\n// Standard quizbowl'),
   slice('const catName =', '\nfunction chip('),
   slice('function distPicks()', '\nlet SET_FRESH'),
-  slice('function playedCodes(', '\nlet SET_ROWS'),
+  slice('function playedCodes(', '\nconst SET_ROWS'),
+  slice("// How many of a list's ids", '\nfunction pickList('),
 ].join('\n');
 
 const ctx = vm.createContext({
@@ -40,7 +43,8 @@ vm.runInContext(code +
   ' setCat, toggleSub, toggleAlt, catSubs, catAlts, pickerCats, migrateOldScope, distPicks, setOrder, playedCodes,' +
   ' rowUnit, setIdx: () => SET_IDX, setCAT: c => { CAT = c; },' +
   ' listPick, listOrder, parseListText, catName, listRows: () => LIST_ROWS,' +
-  ' setID2ROW: m => { ID2ROW = m; } };',
+  ' setID2ROW: m => { ID2ROW = m; }, setBID2ROW: m => { BID2ROW = m; }, setKind: k => { playKind = k; },' +
+  ' listKinds };',
   ctx, { filename: 'reader.js (sliced)' });
 const api = ctx.__api;
 
@@ -322,6 +326,42 @@ api.listPick.ids = []; api.listPick.name = null; api.setPick.slug = null;
 api.filters.cats.clear(); api.filters.diffs.clear();
 api.refreshBranchScopes();
 check('no list: the list restriction is gone', api.listRows() === null);
+
+/* ---- bonuses: the same scope over the catalog's bonuses table ----
+   A bonus's section column holds one group per part; a group pick keeps
+   a bonus when any part is in it. */
+{
+  const B = {   // b0 Biology/Cells+Genetics, b1 Biology/Cells, b2 Opera/Verdi (set b), b3 Myth/Greek
+    id: ['b0', 'b1', 'b2', 'b3'],
+    category: [0, 0, 2, 1], subcategory: [0, 0, 2, 4], alternate_subcategory: [-1, -1, 2, -1],
+    section: [[0, 9, -1], [0, 0, 0], [3, 3, -1], [4, -1, -1]],
+    difficulty: [4, 7, 7, 4], set: [0, 0, 1, 0], packet: [1, 1, 3, 2], number: [1, 2, 1, 3],
+  };
+  CAT.bonuses = B;
+  api.setBID2ROW(new Map(B.id.map((id, r) => [id, r])));
+  const inScope = () => B.id.map((_, r) => r).filter(r => api.rowInScope(r, 'all')).map(r => B.id[r]).join();
+  reset(); api.setKind('bonuses'); api.refreshBranchScopes();
+  check('bonuses: the scope reads the bonuses table', inScope() === 'b0,b1,b2,b3', inScope());
+  F.cats.add('Science');
+  check('bonuses: category filter', inScope() === 'b0,b1', inScope());
+  F.diffs.add(7);
+  check('bonuses: difficulty filter', inScope() === 'b1', inScope());
+  F.diffs.clear();
+  F.sections.add(9); api.refreshBranchScopes();
+  check('bonuses: a group pick keeps a bonus with any part in it', inScope() === 'b0', inScope());
+  reset(); api.setKind('bonuses');
+  api.setPick.slug = 'b'; api.refreshBranchScopes();
+  check('bonuses: set mode', inScope() === 'b2', inScope());
+  reset(); api.setKind('bonuses');
+  api.listPick.ids = ['b3', 'b1', 'q0', 'nope']; api.refreshBranchScopes();
+  check('bonuses: a list plays its bonus ids', inScope() === 'b1,b3' && api.listRows().size === 2, inScope());
+  const lk = api.listKinds(api.listPick.ids);
+  check('list kinds: tossups, bonuses, neither', lk.t === 1 && lk.b === 2 && lk.none === 1, JSON.stringify(lk));
+  api.setKind('tossups'); api.refreshBranchScopes();
+  check('the same list under Tossups plays its tossup ids', api.listRows().size === 1);
+  api.listPick.ids = []; reset();
+  delete CAT.bonuses;
+}
 
 console.log(`${pass}/${pass + fail} reader facet cases pass`);
 process.exit(fail ? 1 : 0);

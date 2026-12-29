@@ -1,5 +1,6 @@
 // Regression test for the reader's stats filtering engine (lib/js/reader.js:
-// statsScope/scopedLog/facetVals/pruneScope/compositeKey/aggBy). Scope facets
+// statsScope/scopedLog/facetVals/pruneScope/compositeKey/aggBy, and the bonus
+// side: bAgg/bonusTable/setStatsKind). Scope facets
 // are multi-select sets (empty = all; union within a facet, intersection
 // across facets); facetVals offers each facet's options under the OTHER
 // facets; pruneScope drops finer picks orphaned by a coarser deselection;
@@ -19,11 +20,13 @@ function slice(startMarker, endMarker) {
 }
 
 const preamble = `
-let LOG = [];
+let LOG = [], BLOG = [];
 `;
 const code = [
   preamble,
   slice('// --- stats state ---', '\nconst pctCol'),
+  slice('const pctCol', '\n/* ---------- progress over time'),
+  slice('/* ---------- bonus stats ----------', '\nfunction renderStats() {'),
   slice('/* ---------- progress over time ----------', '\nfunction drawProgress('),
   slice('/* ---------- difficulty-adjusted baseline', '\nfunction exposureBlock'),
 ].join('\n') + `
@@ -37,6 +40,8 @@ const code = [
   SPLIT_MAX, SPLIT_MIN_N, SPLIT_COLS, SPLIT_ORDER, ANS_MIN, DIMS,
   resetStrengthCache: () => { strengthCache = { key: null, out: null }; },
   setLog: rows => { LOG = rows; },
+  bAgg, bonusTable, bonusTiles, setStatsKind, rowSection, fieldOf, bStatsSort: () => bStatsSort,
+  setBLog: rows => { BLOG = rows; }, statsKind: () => statsKind,
 };`;
 
 const ctx = vm.createContext({
@@ -568,6 +573,57 @@ for (const nm of ['statTable', 'trendBlock', 'exposureBlock', 'calibrationBlock'
   check('two sets -> packet facet + dimension dropped', !api.statsScope.packet.size && !api.statsDims.has('packet'));
   check('question missing from the catalog has no set', api.DIMS.set(SL[4]) === null);
   api.setLog(FIXTURE); resetScope(); api.statsDims.clear(); api.statsDims.add('cat');
+}
+
+/* Bonus rows (BLOG): PPB, the 30/20/10/0 spread, part conversion by
+   difficulty mark (marked bonuses only) and by part order (every bonus);
+   the same scope and breakdown machinery as tossups. */
+{
+  const br = (id, cat, parts, dm, sections) => ({ id, cat, sub: cat + ' sub', sections: sections || [null, null, null], diff: 6,
+    parts, vals: [10, 10, 10], dm, pts: parts.reduce((s, x) => s + 10 * x, 0) });
+  const BL = [
+    br('b1', 'Literature', [1, 1, 0], ['e', 'm', 'h'], [null, 'Poetry', 'Poetry']),
+    br('b2', 'Literature', [1, 0, 0], null),
+    br('b3', 'History', [0, 0, 0], ['h', 'e', 'm']),
+    br('b4', 'Literature', [1, 1, 1], ['e', 'm', 'h']),
+  ];
+  const a = api.bAgg(BL);
+  check('bonus count + PPB', a.n === 4 && a.ppb === 15);
+  check('30/20/10/0 spread', a.tens.join() === '1,1,1,1');
+  check('easy from marked parts only', a.dm.e.join() === '2,3' && Math.abs(a.e - 2 / 3) < 1e-9);
+  check('medium', a.dm.m.join() === '2,3');
+  check('hard', a.dm.h.join() === '1,3');
+  check('part order counts every bonus', a.pos.map(x => x.join('/')).join() === '3/4,2/4,1/4');
+  check('no marked parts -> no E/M/H rate', api.bAgg([BL[1]]).e === null && api.bAgg([BL[1]]).p1 === 1);
+  check('empty -> no PPB', api.bAgg([]).ppb === null);
+  check('a bonus\'s group = its first part with one', api.rowSection(BL[0]) === 'Poetry' && api.fieldOf(BL[0], 'section') === 'Poetry');
+  check('no group on any part -> none', api.fieldOf(BL[1], 'section') === null);
+  check('no bonus catalog yet -> no set', api.fieldOf(BL[0], 'set') === null);
+  ctx.CAT.bonuses = { set: [1, 0], packet: [4, 2] };
+  ctx.BID2ROW = new Map([['b1', 0], ['b2', 1]]);
+  check('a bonus\'s set + packet come from the bonuses table', api.fieldOf(BL[0], 'set') === '2025 ACF Fall'
+    && api.fieldOf(BL[0], 'packet') === '4' && api.fieldOf(BL[1], 'set') === '2025 ACF Regionals');
+  check('tossup and bonus ids never share a set lookup', api.fieldOf({ id: 'b1', res: 'C' }, 'set') === null);
+
+  api.setLog(FIXTURE); api.setBLog(BL);
+  resetScope(); api.statsDims.clear(); api.statsDims.add('cat');
+  api.statsScope.cat.add('Literature');
+  check('scope filters bonus rows', api.scopedLog(BL).map(r => r.id).join() === 'b1,b2,b4');
+  check('facets come from the rows given', String(api.facetVals('cat', BL)) === 'History,Literature');
+  resetScope();
+  const tbl = api.bonusTable(BL);
+  check('breakdown: weakest PPB first', tbl.indexOf('History') < tbl.indexOf('Literature'));
+  api.statsDims.add('section');
+  check('group rows need 2 plays', !api.bonusTable(BL).includes('Poetry'));
+  api.statsDims.clear(); api.statsDims.add('cat');
+
+  // Switching My stats to bonuses drops scope picks bonuses never played.
+  api.statsScope.cat.add('Science').add('Literature');
+  api.setStatsKind('bonuses', true);
+  check('switch keeps shared picks, drops the rest', api.statsKind() === 'bonuses'
+    && [...api.statsScope.cat].join() === 'Literature');
+  api.setStatsKind('tossups', true);
+  resetScope(); api.setBLog([]);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

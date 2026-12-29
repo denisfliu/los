@@ -178,6 +178,8 @@ const clientCode = [
 let CAT = null, ID2ROW = null, ID2SLUG = new Map();
 let queue = [], qpos = -1;
 let room = null, cur = null, phase = 'idle';
+let playKind = 'tossups';   // rooms play tossups only
+const bonusMode = () => false;
 let wordIdx = 0, tick = null, graceTimer = null, graceAnim = null, buzzAt = null;
 let history = [], prevIdx = -1, histSeq = 0;
 let LOG = [];
@@ -237,6 +239,7 @@ function $(id) {
   });
   return __els.get(id);
 }
+function fv(id) { return String($(id).value ?? ''); }
 let __status = { cls: '', text: '' };
 function setStatus(cls, text) { __status = { cls, text }; }
 let __renders = 0;
