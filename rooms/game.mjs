@@ -29,6 +29,8 @@ const FEED_MAX = 80;
 const RECENT_MAX = 60;
 const STATE_BYTES = 12000;        // room state kept on each socket's attachment (cap 16 KB)
 export const MSG_BYTES = 16384;
+export const PKT_BYTES = 65536;   // one piece of an uploaded packet (reader.js UP_CHUNK + framing)
+export const PKT_RE = /^[0-9a-f]{12}$/;
 
 // Shared settings: the reader.js prefsObject keys a room shares.
 export const CFG_KEYS = ['wpm', 'sent', 'dist', 'distSub', 'useDist', 'exactDist', 'voice', 'vrate',
@@ -432,7 +434,8 @@ function cfgChanges(a, b) {
   if (!same('diffs')) out.push({ what: 'diffs', v: b.diffs.slice().sort((x, y) => x - y) });
   if (!same('cats') || !same('subsOff') || !same('altsOff') || !same('sections')
       || !same('dist') || !same('distSub') || !same('useDist') || !same('exactDist')) out.push({ what: 'cats' });
-  if (!same('set')) out.push({ what: 'set', v: b.set ? b.set.slug : null });
+  if (!same('set')) out.push(Object.assign({ what: 'set', v: b.set ? b.set.slug : null },
+    b.set && typeof b.set.name === 'string' ? { title: b.set.name.slice(0, 120) } : {}));   // an uploaded set's name
   if (!same('sent')) out.push({ what: 'sent', v: b.sent });
   if (!same('voice')) out.push({ what: 'voice', v: b.voice });
   else if (!same('vrate') && b.voice) out.push({ what: 'vrate', v: b.vrate });

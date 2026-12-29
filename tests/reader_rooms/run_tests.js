@@ -190,9 +190,21 @@ function saveHeard() {}
 const sessionHeard = [];
 const settings = { wpm: 600, sent: 0, scoreGiveaway: true, voice: false, drill: false, useDist: true, exactDist: false };
 const filters = { cats: new Set(), subsOff: new Set(), altsOff: new Set(), sections: new Set(), diffs: new Set([7]) };
-const setPick = { slug: null, from: null, to: null };
+const setPick = { slug: null, from: null, to: null, name: null };
 const listPick = { name: null, ids: [] };
 let SET_IDX = null;
+let UP_WAIT = null;
+const UP_RE = /^up-[0-9a-f]{12}$/;
+let UP_SET0 = 1;
+let SET_ROWS = null;
+const SETINFO = new Map();
+function pickSet() {}
+// Enough of DOMParser for the upload block: plain text of an HTML string.
+function DOMParser() {}
+DOMParser.prototype.parseFromString = h => {
+  const t = String(h).replace(/^<body>/, '').replace(/<[^>]+>/g, '');
+  return { body: { textContent: t, childNodes: [{ nodeType: 3, nodeValue: t }] } };
+};
 const window = { losReaderHook: {}, history: { replaceState() {} }, addEventListener() {} };
 const location = { href: 'https://example.test/reader.html', search: '' };
 let __saves = 0, __queues = 0;
@@ -204,6 +216,7 @@ let AUDIO_HAVE = null;
 function loadAudioIndex() { return Promise.resolve(null); }
 function enterAudioMode() {}
 function syncControls() {}
+function syncPills() {}
 function renderFilters() {}
 function rebuildQueue() { __queues++; }
 function onFilter() { savePrefs(); }
@@ -269,7 +282,7 @@ function queueSize() { return queue.length; }
 function updateButtons() { if (room) roomButtons(); }
 function catName() { return ''; } function subName() { return ''; } function altName() { return ''; }
 function answerKey(a, as) { return (as || a || '').split('[')[0].trim().toLowerCase(); }
-function shardFor() { return Promise.resolve(__DOCS); }
+function shardFor(si) { const up = CAT && CAT.sets[si] && upDocs.get(CAT.sets[si].slug); return Promise.resolve(up ? up.tossups : __DOCS); }
 const { buildUnits, slowSpans, SLOW_FACTOR } = globalThis.qbRevealUnits;
 `,
   slice('const ABBREV', 'const { buildUnits'),
@@ -278,9 +291,12 @@ const { buildUnits, slowSpans, SLOW_FACTOR } = globalThis.qbRevealUnits;
   slice('function startQuestion(', '\nfunction scheduleStep()'),
   slice('function renderVerdict', '\nfunction showJudge'),
   slice('function record(', '\n// --- stats state ---'),
+  slice('// An uploaded packet\'s row keeps', '\nfunction recordBonus'),
   slice('function qhistResult(', '\nfunction qhistAdd('),
   slice('function pillLabels()', '\nfunction syncPills()'),
   slice('function prefsObject()', '\n// Sentences-read control'),
+  slice('const QB_CATS', '\nconst QB_ALTS'),
+  slice('/* ---------- uploaded packets', '\nfunction prefetchNext()'),
   roomBlock,
   `
 globalThis.__api = {
@@ -290,6 +306,7 @@ globalThis.__api = {
   get status() { return __status; }, get queue() { return queue; }, get qpos() { return qpos; },
   get saves() { return __saves; }, get queues() { return __queues; }, SLOW: SLOW_FACTOR,
   settings, filters, setPick, $, roomPillsChanged, savePrefs, roomNext, roomSkip, roomPause, roomChatSend, roomTyping,
+  upClean, upRegister, get CAT() { return CAT; }, upSets, setQueue(q) { queue = q; qpos = -1; },
   roomEnter, roomLeave, roomMain, qhistResult, roomChatTyping, roomChatClose, roomBuzz, roomSubmit, roomOverride, roomPicks,
   boot(cat, id2row, q) { CAT = cat; ID2ROW = id2row; queue = q; qpos = -1; },
 };`,
@@ -300,9 +317,10 @@ function makeCat() {
   return {
     cat: {
       tossups: { id: ids, set: ids.map(() => 0), category: ids.map(() => 0), subcategory: ids.map(() => 0),
-        alternate_subcategory: ids.map(() => -1), difficulty: ids.map(() => 7), section: ids.map(() => -1) },
+        alternate_subcategory: ids.map(() => -1), difficulty: ids.map(() => 7), section: ids.map(() => -1),
+        packet: ids.map(() => 1), number: ids.map((x, i) => i + 1) },
       sets: [{ slug: '2026-test', name: '2026 Test Set', year: 2026 }],
-      section_values: [],
+      section_values: [], category_values: ['Fine Arts'], subcategory_values: ['Auditory Fine Arts'],
     },
     id2row: new Map(ids.map((id, r) => [id, r])),
   };
@@ -751,6 +769,78 @@ const feedText = cl => cl.$('chatlog').children.map(el => String(el.innerHTML).r
   O.roomLeave(false);
   await advance(200);
   check('the last player leaving leaves no sockets', S.conns.every(c => !c.live));
+
+  /* ---- uploaded packets ---- */
+  console.log('uploaded packets');
+  {
+    S = makeServer();
+    const U = makeClient(S, 'Ann', { roomName: 'upload-room' });
+    const V = makeClient(S, 'Ben', { roomName: 'upload-room' });
+    await advance(800);
+    // 2 packets x 40 tossups of ~700 characters: more than one room message
+    const tu = (p, i) => ({ q: 'In packet ' + p + ', this composer, number ' + i + ', wrote a ballet whose premiere caused a riot '
+      + 'x'.repeat(560) + ' (*) For 10 points, name this composer of The Rite of Spring.', a: '<b><u>Stravinsky</u></b>', m: 'Fine Arts - Music' });
+    const pk = U.upClean({ name: 'Mock Packets', packets: [1, 2].map(p => ({ name: 'Round ' + p, tossups: Array.from({ length: 40 }, (x, i) => tu(p, i)) })) });
+    const slug = 'up-' + pk.h;
+    const si = U.upRegister(pk);
+    check('an uploaded set joins the catalog after the real sets', si === 1 && U.CAT.sets[1].slug === slug && U.CAT.tossups.id.length === NQ + 80);
+    check('its tossups carry their packet and number', U.CAT.tossups.packet[NQ + 41] === 2 && U.CAT.tossups.number[NQ + 41] === 2);
+    check('the category comes from the packet\'s note', U.CAT.tossups.category[NQ] === 0 && U.CAT.tossups.subcategory[NQ] === 0);
+    const frames0 = S.frames;
+    U.setPick.slug = slug; U.savePrefs();
+    await advance(600);
+    const pieces = S.frames - frames0 - 1;
+    check('the packet goes to the room in pieces before the setting', pieces >= 2, pieces);
+    check('the other player has it', V.upSets.has(slug) && V.CAT.sets.some(s => s.slug === slug));
+    check('the room picked the uploaded set', game(S).cfg.set && game(S).cfg.set.slug === slug && game(S).cfg.set.name === 'Mock Packets');
+    check('the feed names the uploaded set', feedText(V).some(t => t === 'Ann changed the set to Mock Packets'), feedText(V).slice(0, 3));
+    check('the room stores no packet text', !JSON.stringify(game(S).serialize()).includes('Rite of Spring') && S.attBytes() < 16384);
+
+    const fr = S.frames;
+    const W = makeClient(S, 'Cal', { roomName: 'upload-room' });
+    // Cal's own controls change before the room's settings reach him (the
+    // catalog loading): that's not an edit for the room.
+    W.settings.wpm = 250; W.savePrefs();
+    await advance(800);
+    check('a joiner\'s own settings don\'t replace the room\'s', game(S).cfg.wpm === 600 && game(S).cfg.set && game(S).cfg.set.slug === slug, game(S).cfg.wpm);
+    check('a later joiner gets the packet from a player who has it', W.upSets.has(slug));
+    check('one player sends it, to the joiner alone', S.frames - fr <= 3 + 2 * pieces + 12, S.frames - fr);
+
+    const rows = [...Array(80).keys()].map(k => NQ + k);
+    for (const c of [U, V, W]) c.setQueue(rows);
+    V.roomMain();
+    await advance(400);
+    check('everyone reads the uploaded question', [U, V, W].every(c => c.cur && c.cur.q.id === slug + '-1-1' && /packet 1, this composer, number 0/.test(c.cur.q.text)),
+      [U, V, W].map(c => c.cur && c.cur.q.id));
+    check('the server knows it from the players\' report', game(S).meta && game(S).meta.n === n(U) && game(S).meta.pw === powerIdx(U));
+    check('its source line names the packet', U.cur.q.pkt.name === 'Round 1' && U.cur.q.setName === 'Mock Packets');
+    await afterStart(S, 300);
+    W.roomBuzz(); await advance(100); answer(W, 'Stravinsky'); await advance(300);
+    check('an uploaded question scores like any other', game(S).phase === 'done' && U.room.snap.scores.Cal.pts > 0);
+    const row = logRow(W, slug + '-1-1');
+    check('it lands in the player\'s stats with its set name', row && row.res === 'C' && row.up === 'Mock Packets', row);
+
+    // A piece that doesn't match its hash is thrown away.
+    const evil = makeClient(S, 'Eve', { roomName: 'upload-room' });
+    await advance(600);
+    const fake = JSON.stringify({ name: 'Fake', packets: [{ name: 'R', tossups: [{ q: 'q', a: 'a', m: '' }] }] });
+    evil.room.sock.send({ t: 'pkt', h: '0123456789ab', i: 0, of: 1, d: fake });
+    await advance(200);
+    check('a packet whose text doesn\'t match its hash is ignored', !U.upSets.has('up-0123456789ab'));
+    evil.room.sock.send({ t: 'pkt', h: '0123456789ab', i: 0, of: 1, d: 'x'.repeat(70000) });
+    await advance(200);
+    check('an oversized piece is dropped by the room', !U.room.upParts.has('0123456789ab') || U.room.upParts.get('0123456789ab').n === 0);
+
+    // Nobody has the room's packet: the asker hears so.
+    const S2 = makeServer();
+    const L = makeClient(S2, 'Lee', { roomName: 'lonely-room' });
+    await advance(600);
+    L.room.sock.send({ t: 'cfg', cfg: { wpm: 600, set: { slug: 'up-00000000abcd', from: null, to: null, name: 'Gone' } } });
+    await advance(600);
+    check('a packet nobody has: the room says so', /Nobody here has this packet/.test(L.$('qtext').innerHTML), L.$('qtext').innerHTML);
+    for (const c of [U, V, W, evil, L]) c.roomLeave(true);
+    await advance(200);
+  }
 
   /* ---- server-only: input checks ---- */
   console.log('room server input checks');

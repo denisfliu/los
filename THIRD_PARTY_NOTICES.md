@@ -162,6 +162,37 @@ highlighting, card layout, pagination, downloads, parameter filtering).
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
 
+### YAPP 1.3.1 — MIT © 2019 Alejandro Lopez-Lago
+
+`lib/js/yapp/yapp.js` and `lib/js/yapp/yapp_html.js` (vendored from
+qb-td, which wrote them) are a JavaScript port of
+[YAPP](https://github.com/alopezlago/YetAnotherPacketParser) 1.3.1 (Yet
+Another Packet Parser), the reader's parser for uploaded .docx packets:
+its .docx lexer, line classifier, parser and JSON compiler, and the
+behaviour of the HTML sanitizer it uses. YAPP's license:
+
+> MIT License
+>
+> Copyright (c) 2019 Alejandro Lopez-Lago
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
 ## Libraries loaded from CDNs (not redistributed here)
 
 The rendered pages load these at view time from public CDNs; each ships its

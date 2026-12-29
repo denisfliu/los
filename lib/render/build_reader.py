@@ -203,7 +203,7 @@ html[data-layout="mobile"] .d-only {{ display: none !important; }}
 .chip:hover {{ background: var(--colorNeutralBackground1Hover); border-color: var(--colorNeutralStroke1Hover); }}
 .chip.on {{ background: var(--colorNeutralBackground1Selected); border-color: var(--colorNeutralStroke1); font-weight: var(--fontWeightSemibold); }}
 /* Difficulty popover: one Fluent checkbox per level, its count beside it */
-.difflist {{ display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }}
+.difflist {{ display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; gap: 0 8px; }}   /* rows set in reader.js: numbers run down each column */
 .difflist fluent-field {{ font-variant-numeric: tabular-nums; }}
 .difflist .n {{ color: var(--muted); font-size: var(--fontSizeBase200); margin-left: 4px; }}
 .chip .n {{ color: var(--muted); font-weight: 400; font-size: 0.75rem; font-variant-numeric: tabular-nums; }}
@@ -256,6 +256,7 @@ html[data-layout="mobile"] .cbox {{ border-radius: 0; min-height: 100%; }}
 .prange {{ flex-wrap: wrap; }}
 .prange fluent-dropdown {{ width: 160px; font-variant-numeric: tabular-nums; }}
 .listhead {{ margin-top: 16px; }}
+.upmsg {{ white-space: pre-line; font-size: 12.5px; color: var(--muted); margin: 0 0 8px; }}
 .setfoot {{ display: flex; justify-content: space-between; align-items: center; margin-top: .75rem; font-size: 12.5px; color: var(--muted); }}
 .pmap {{ margin-top: .6rem; display: grid; gap: 3px; }}
 .prow {{ display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) 2.8rem; align-items: center; gap: .4rem; }}
@@ -703,8 +704,11 @@ body[data-room="on"] #drillfield, body[data-room="on"] #drillrow {{ display: non
 body[data-room="on"] .roomctl {{ display: flex; }}
 .roomctl #rc-next {{ min-width: 84px; }}
 .roomctl #rc-buzz {{ margin-left: auto; min-width: 128px; }}
-.chatrow {{ margin-bottom: 14px; }}
+.chatrow {{ display: flex; gap: 8px; margin-bottom: 14px; }}
 .chatrow[hidden] {{ display: none; }}
+/* Phones get a Send button: their keyboards' Enter key isn't dependable. */
+#chatsend {{ display: none; flex: none; min-height: 42px; }}
+html[data-layout="mobile"] #chatsend {{ display: inline-block; }}
 body[data-room="on"] .answerrow {{ margin: 0 0 14px; }}
 body[data-room="on"] .controls #mainbtn, body[data-room="on"] .controls .quietrow {{ display: none; }}
 body[data-room="on"] .controls {{ margin-top: 10px; }}
@@ -813,9 +817,10 @@ html[data-layout="mobile"] .qh-meta {{ display: none; }}
           <fluent-button id="rc-chat" data-kbd="Enter">Chat</fluent-button>
           <fluent-button appearance="primary" id="rc-buzz" data-kbd="Space" disabled>Buzz</fluent-button>
         </div>
-        <div class="chatrow" id="chatrow" hidden>
-          <fluent-text-input id="chatinput" maxlength="300" placeholder="Chat" autocomplete="off" aria-label="Chat"></fluent-text-input>
-        </div>
+        <form class="chatrow" id="chatrow" hidden>
+          <fluent-text-input id="chatinput" maxlength="300" placeholder="Chat" autocomplete="off" enterkeyhint="send" aria-label="Chat"></fluent-text-input>
+          <fluent-button appearance="primary" id="chatsend" type="submit">Send</fluent-button>
+        </form>
         <div class="roombar" id="roombar" hidden></div>
         <div class="qmeta">
           <span id="m-cat"></span><span class="diff" id="m-diff"></span>
@@ -934,7 +939,9 @@ html[data-layout="mobile"] .qh-meta {{ display: none; }}
   <div class="los-sheet-handle"></div>
   <div class="los-sheet-body">
     <div class="panel">
-      <h2>Set <button class="linkbtn" id="setany" style="margin-left:auto">Any set</button></h2>
+      <h2>Set <button class="linkbtn" id="setup" style="margin-left:auto">Upload packets</button><button class="linkbtn" id="setany" style="margin-left:16px">Any set</button></h2>
+      <input id="upfile" type="file" accept=".docx,.json" multiple hidden>
+      <div class="upmsg" id="upmsg" hidden></div>
       <fluent-text-input id="setq" type="search" placeholder="Search sets" autocomplete="off" aria-label="Search sets"></fluent-text-input>
       <div class="setlist" id="setlist"></div>
       <div id="setdetail" hidden>
@@ -954,7 +961,6 @@ html[data-layout="mobile"] .qh-meta {{ display: none; }}
     <div class="panel" id="panel-diff">
       <h2>Difficulty</h2>
       <div class="difflist" id="f-diffs"></div>
-      <div class="hint">Pick one or more levels. None picked means every level.</div>
     </div>
   </div>
 </div>
@@ -1047,6 +1053,7 @@ html[data-layout="mobile"] .qh-meta {{ display: none; }}
 <script src="lib/js/reveal_units.js?v={js_v('reveal_units.js')}"></script>
 <script src="lib/js/clue_search.js?v={js_v('clue_search.js')}"></script>
 <script src="lib/js/reader_room.js?v={js_v('reader_room.js')}"></script>
+<script>window.LOS_YAPP_URL = 'lib/js/yapp/yapp.js?v={js_v('yapp/yapp.js')}';</script>
 <script src="lib/js/reader.js?v={js_v('reader.js')}"></script>
 <script src="lib/js/sync.js?v={js_v('sync.js')}"></script>
 </body>

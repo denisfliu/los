@@ -83,6 +83,7 @@ const code = [
   slice('function startGrace', '\nfunction renderQText'),
   slice('function buzz()', '\n/* ---------- previous-question review'),
   slice('function record(', '\n// --- stats state ---'),
+  slice('// An uploaded packet\'s row keeps', '\nfunction recordBonus'),
   slice('function renderVerdict', '\nfunction showJudge'),
   // the real skip handler (wireUp) — assigns onto the fake element
   slice("$('skipbtn').onclick", "$('qtext').addEventListener"),

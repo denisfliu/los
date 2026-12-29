@@ -221,3 +221,32 @@ typing at <= ~7/s while answering, chat, ticks); no storage rows.
 Tests: `tests/reader_rooms/` runs real reader clients against the real
 `ReaderRoom` class in a fake DO context with no storage (a write would
 throw).
+
+## Uploaded packets (Dec 22, 2026)
+
+Anyone in a room can play a packet nobody else has: Upload packets in the
+Set popover reads .docx files in the browser (the YAPP port vendored from
+qb-td) and picks them as the room's set. The room server still never
+stores or reads question text. Before the setting that picks the set, the
+uploader's reader sends the whole set through the room in pieces of 48,000
+characters (`{t:'pkt', h, i, of, d}`; a room message may be 64 KB for these,
+16 KB otherwise), which the room relays to everyone else; a socket keeps its
+order, so the text is everywhere before the setting is. Each reader checks
+the pieces against the set's hash, adds the set to its catalog, and from
+there the room plays it like any other set: picks, `meta` reports, scoring.
+
+A player who joins later sees an uploaded set they don't have and asks
+(`{t:'pkt_need', h}`). Each socket's attachment lists the sets its player
+has (`pk`, from `pkt_have` or from sending one), and the room passes the ask
+to one of them, who sends the set to the asker alone. If nobody has it any
+more the asker hears `pkt_none`, and asks again a few seconds later.
+Cost: a packet is a handful of extra DO requests (incoming messages at 1/20
+each), nothing stored.
+
+Found on the way: a reader that joined a room before its question catalog
+had loaded sent its own saved settings to the room once the catalog came
+in (its controls changed while loading, and every control change is a room
+edit), so a late joiner could reset the room's set or categories. A reader
+now sends edits only after it has taken on the room's settings
+(`roomPillsChanged` waits for `room.cfgKey`).
+

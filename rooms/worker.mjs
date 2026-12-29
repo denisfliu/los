@@ -53,6 +53,11 @@
 //                                     relayed, never stored
 //   {t:'tick'}                        a deadline has passed on my clock
 //   {t:'ended'}                       read-aloud: the audio finished here
+//   {t:'pkt', h, i, of, d, to?}       piece i of an uploaded packet set (hash h),
+//                                     relayed to everyone else, or to player `to`;
+//                                     never stored. The sender has it.
+//   {t:'pkt_have', h}                 I have packet set h
+//   {t:'pkt_need', h}                 I don't: passed to one player who has it
 // DO -> client:
 //   {t:'welcome', name, state}        name = the one you got (deduped)
 //   {t:'state', state}                after every change
@@ -64,9 +69,12 @@
 //                                     takes its place, '' removes it
 //   {t:'ping', n, ts}                 RTT probe
 //   {t:'full'}                        the room is full (socket closes)
+//   {t:'pkt', from, h, i, of, d}      a piece of an uploaded packet set
+//   {t:'pkt_need', h, to}             please send packet set h to player `to`
+//   {t:'pkt_none', h}                 nobody here has packet set h
 
 import { ROOM_RE, Game, cleanMeta, cleanName, START_MAX_MS, JITTER_MS, MAX_WINDOW_MS, MAX_COMP_MS, RTT_SAMPLES,
-  MAX_PLAYERS, NAME_MAX, MSG_BYTES } from './game.mjs';
+  MAX_PLAYERS, NAME_MAX, MSG_BYTES, PKT_BYTES, PKT_RE } from './game.mjs';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -202,7 +210,7 @@ export class ReaderRoom {
   }
 
   async webSocketMessage(ws, raw) {
-    if (typeof raw !== 'string' || raw.length > MSG_BYTES) return;
+    if (typeof raw !== 'string' || raw.length > (raw.startsWith('{"t":"pkt"') ? PKT_BYTES : MSG_BYTES)) return;
     let m;
     try { m = JSON.parse(raw); } catch (e) { return; }
     if (!m || typeof m.t !== 'string') return;
@@ -210,6 +218,7 @@ export class ReaderRoom {
     if (!a.name || a.gone) return;
     const now = this.now();
     if (m.t === 'sync') { this.send(ws, { t: 'sync', c: m.c, s: now }); return; }
+    if (m.t === 'pkt' || m.t === 'pkt_have' || m.t === 'pkt_need') { this.packet(ws, a, m); return; }
     if (m.t === 'pong') {
       if (m.n === a.pingN && a.pingTs) {
         a.rtts = [...(a.rtts || []), now - a.pingTs].slice(-RTT_SAMPLES);
@@ -265,6 +274,31 @@ export class ReaderRoom {
   }
 
   pingAll() { for (const ws of this.sockets()) this.ping(ws); }
+
+  // Uploaded packets: a player's packet text passes through to the others
+  // and is never stored or read here. Each socket's attachment lists the
+  // packet sets (hashes) its player has, so a later joiner's ask goes to
+  // one of them instead of to everyone.
+  packet(ws, a, m) {
+    if (typeof m.h !== 'string' || !PKT_RE.test(m.h)) return;
+    const has = h => { if (!(a.pk || []).includes(h)) { a.pk = [...(a.pk || []), h].slice(-8); this.setAtt(ws, a); } };
+    if (m.t === 'pkt_have') { has(m.h); return; }
+    if (m.t === 'pkt_need') {
+      const holder = this.sockets().find(o => o !== ws && (this.att(o).pk || []).includes(m.h) && this.att(o).name !== a.name);
+      if (holder) this.send(holder, { t: 'pkt_need', h: m.h, to: a.name });
+      else this.send(ws, { t: 'pkt_none', h: m.h });
+      return;
+    }
+    if (!Number.isInteger(m.i) || !Number.isInteger(m.of) || m.of < 1 || m.of > 80 || m.i < 0 || m.i >= m.of
+        || typeof m.d !== 'string') return;
+    has(m.h);
+    const out = JSON.stringify({ t: 'pkt', from: a.name, h: m.h, i: m.i, of: m.of, d: m.d });
+    for (const o of this.sockets()) {
+      if (o === ws) continue;
+      if (m.to != null && this.att(o).name !== m.to) continue;
+      try { o.send(out); } catch (e) { /* closing */ }
+    }
+  }
 
   // Latency-equalized arbitration (qb-scorekeeper's): the first buzz opens
   // a window as long as the slowest player's round trip (<= 200 ms); every
