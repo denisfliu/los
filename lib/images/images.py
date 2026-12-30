@@ -37,7 +37,7 @@ def _get_session():
         _session = requests.Session()
         # Wikimedia User-Agent policy: BotName/version (URL; contact email)
         _session.headers['User-Agent'] = (
-            'StockQB/1.0 (https://github.com/denisfliu/library-of-stock; '
+            'StockQB/1.0 (https://github.com/denisfliu/los; '
             'denisfliu@gmail.com)'
         )
         # Session automatically handles cookies (WMF-Uniq etc.)

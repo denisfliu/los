@@ -57,7 +57,7 @@ All commands from this directory (`sync/`).
 
 3. **Create the GitHub OAuth app**: GitHub → Settings → Developer
    settings → OAuth Apps → New OAuth App.
-   - Homepage URL: `https://denisfliu.github.io/library-of-stock/`
+   - Homepage URL: `https://denisfliu.github.io/los/`
    - Authorization callback URL: `https://<worker-url>/auth/callback`
 
    Copy the Client ID into `wrangler.toml` (`GITHUB_CLIENT_ID`), generate

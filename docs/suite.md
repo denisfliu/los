@@ -122,7 +122,7 @@ Cloudflare (Worker/D1/R2) is keyed to the Cloudflare account and does not
 move. GitHub is the whole migration:
 
 1. Org Settings → Actions → allow all actions; verify Pages creation allowed.
-2. Transfer `denisfliu/library-of-stock` → `qbsuite`, rename to
+2. Transfer `denisfliu/los` (named `library-of-stock` until Dec 30, 2026) → `qbsuite`, rename to
    `qbsuite.github.io` (required name for the root-URL site). NOTE (July 20,
    2026): `qbsuite/qbsuite.github.io` now exists as the interim landing/link
    page — fold its `index.html` sections into the site homepage and
@@ -134,7 +134,7 @@ move. GitHub is the whole migration:
    `npx wrangler deploy`.
 5. OAuth app: callback URL points at the Worker (unchanged); update cosmetic
    homepage URL; optionally transfer the app to the org.
-6. Old `denisfliu.github.io/library-of-stock` links die (github.io never
+6. Old `denisfliu.github.io/los` links die (github.io never
    redirects). Optional: stub repo with meta-refresh redirects.
 
 ## Sequencing

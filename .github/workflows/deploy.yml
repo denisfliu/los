@@ -96,6 +96,10 @@ jobs:
           mkdir -p _site/queue
           cp queue/*.json _site/queue/
 
+      - name: Password gate
+        # Every served page asks for the site password first (lib/js/gate.js).
+        run: python lib/render/gate.py _site
+
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3

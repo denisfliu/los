@@ -2,7 +2,7 @@
 
 A quizbowl study tool built on a full local mirror of the [qbreader](https://www.qbreader.org/) database. Claude agents analyze every clue ever written about a topic and produce structured, frequency-ranked study guides; renderers turn those analyses into a static site with a wiki, unit overview pages, tournament sweep pages, and an interactive question reader with cross-device sync.
 
-The published site: <https://denisfliu.github.io/library-of-stock/>
+The published site: <https://denisfliu.github.io/los/>
 
 ## How It Works
 
