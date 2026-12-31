@@ -17,8 +17,10 @@ are reflected automatically at publish time — nothing to invalidate.
 Matching is mechanical: a question's answerline yields candidate keys
 (the primary answer plus each acceptable bracket alternative), each
 normalized with answerlines.normalize; the first key found in the unit's
-section map wins. Freq-2 appendix answerlines and the freq-1 tail have
-no section and return None (the reader buckets those as "Unsectioned").
+section map wins. An answer with no entry of its own falls back to where
+the overview mentions it: the section whose blurb and entry notes name it
+most often (Fenrir, named under Tyr and Gleipnir, is Norse). What is
+named nowhere returns None (the reader offers those as each unit's Other).
 """
 import json
 import re
@@ -46,6 +48,17 @@ def bold_core(raw: str) -> str | None:
         return None
     m = _BOLD.search(raw)
     return _TAG.sub('', m.group(1)) if m else None
+
+
+_ARTICLE = re.compile(r'^(?:the|a|an)\s+', re.I)
+
+
+def _proper(answer: str) -> bool:
+    """Is the primary answer written as a proper name ("Fenrir", "the
+    Odyssey"), not a common word ("bridges", "a dolphin")?"""
+    primary = _ARTICLE.sub('', _TAG.sub('', answer or '').split('[')[0].strip(' "“”\'‘’'))
+    m = re.search(r'[^\W\d_]', primary)
+    return bool(m and m.group(0).isupper())
 
 
 def candidate_keys(answer: str) -> list[str]:
@@ -94,6 +107,9 @@ class SectionIndex:
         # topic_index.json — lets a standalone work answerline inherit its
         # creator's section ("The Persistence of Memory" -> Dalí -> Surrealism).
         self._work_creator: dict[str, str] = {}
+        # unit_slug -> [(section, normalized blurb + entry notes/answerlines)]
+        # for the mention fallback.
+        self._text: dict[str, list[tuple[str, str]]] = {}
         self._load_work_index(topic_index_path)
         for ov_path in sorted(categories_dir.glob('*/overview.json')):
             try:
@@ -101,18 +117,24 @@ class SectionIndex:
             except (OSError, json.JSONDecodeError):
                 continue
             sm: dict[str, str] = {}
+            texts: list[tuple[str, str]] = []
             for section in ov.get('sections', []):
                 name = section.get('name')
                 if not name:
                     continue
+                parts = [section.get('blurb') or '']
                 for entry in section.get('entries', []):
                     self._add_entry(sm, entry, name)
+                    parts += self._entry_text(entry)
                     for work in entry.get('works', []):
                         self._add_entry(sm, work, name)
+                        parts += self._entry_text(work)
+                texts.append((name, ' ' + ' | '.join(normalize(t) for t in parts if t) + ' '))
             if sm:
                 slug = ov_path.parent.name
                 self._by_unit[slug] = sm
                 self._lasttok[slug] = self._last_token_index(sm)
+                self._text[slug] = texts
 
     def _load_work_index(self, topic_index_path: _Path | None) -> None:
         if topic_index_path is None:
@@ -139,6 +161,23 @@ class SectionIndex:
                 by_tok.setdefault(toks[-1], set()).add(section)
         return {tok: next(iter(secs)) for tok, secs in by_tok.items()
                 if len(secs) == 1}
+
+    @staticmethod
+    def _entry_text(entry: dict) -> list[str]:
+        return [entry.get('answerline') or '', entry.get('note') or '', entry.get('blurb') or '']
+
+    def _mentioned_in(self, slug: str, keys: list[str]) -> str | None:
+        """The section whose text names a key most often, if one clearly
+        does. Whole words only, and keys of 4+ letters (no "sun" in "sunken")."""
+        texts = self._text.get(slug) or []
+        for key in keys:
+            if len(key.replace(' ', '')) < 4:
+                continue
+            needle = ' ' + key + ' '
+            counts = sorted(((t.count(needle), name) for name, t in texts), reverse=True)
+            if counts and counts[0][0] and (len(counts) == 1 or counts[0][0] > counts[1][0]):
+                return counts[0][1]
+        return None
 
     @staticmethod
     def _add_entry(sm: dict, entry: dict, section: str) -> None:
@@ -199,6 +238,13 @@ class SectionIndex:
                 ctoks = creator.split()
                 if ctoks:
                     section = lt.get(ctoks[-1])
+            if section is not None:
+                return (slug, section)
+        # Named in the overview without an entry of its own. Proper names
+        # only: a common word ("blue", "hands") lands wherever a note happens
+        # to use it.
+        if _proper(answer):
+            section = self._mentioned_in(slug, keys)
             if section is not None:
                 return (slug, section)
         return None
