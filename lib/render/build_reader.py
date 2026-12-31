@@ -712,9 +712,14 @@ body[data-room="on"] .roomctl {{ display: flex; }}
 .roomctl #rc-buzz {{ margin-left: auto; min-width: 128px; }}
 .chatrow {{ display: flex; gap: 8px; margin-bottom: 14px; }}
 .chatrow[hidden] {{ display: none; }}
-/* Phones get a Send button: their keyboards' Enter key isn't dependable. */
-#chatsend {{ display: none; flex: none; min-height: 42px; }}
-html[data-layout="mobile"] #chatsend {{ display: inline-block; }}
+/* In a room the chat box is out of sight: what you type shows in your line
+   at the top of the feed (qbreader's live chat), with a cursor. */
+body[data-room="on"] .chatrow {{ position: fixed; left: 0; top: 0; width: 1px; height: 1px; margin: 0;
+  overflow: hidden; opacity: 0; pointer-events: none; }}
+.chatlog .flive.mine::after {{ content: ''; display: inline-block; width: 1.5px; height: 1.05em; margin-left: 1px;
+  vertical-align: text-bottom; background: currentColor; animation: chatCaret 1s steps(1) infinite; }}
+@keyframes chatCaret {{ 50% {{ opacity: 0; }} }}
+@media (prefers-reduced-motion: reduce) {{ .chatlog .flive.mine::after {{ animation: none; }} }}
 body[data-room="on"] .answerrow {{ margin: 0 0 14px; }}
 body[data-room="on"] .controls #mainbtn, body[data-room="on"] .controls .quietrow {{ display: none; }}
 body[data-room="on"] .controls {{ margin-top: 10px; }}
@@ -825,7 +830,6 @@ html[data-layout="mobile"] .qh-meta {{ display: none; }}
         </div>
         <form class="chatrow" id="chatrow" hidden>
           <fluent-text-input id="chatinput" maxlength="300" placeholder="Chat" autocomplete="off" enterkeyhint="send" aria-label="Chat"></fluent-text-input>
-          <fluent-button appearance="primary" id="chatsend" type="submit">Send</fluent-button>
         </form>
         <div class="roombar" id="roombar" hidden></div>
         <div class="qmeta">
