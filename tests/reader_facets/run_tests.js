@@ -210,6 +210,24 @@ check('one-group units left out', !units.includes('computer_science') && !units.
 F.sections.add(10);
 gm = api.groupModel();
 check('a picked noise group stays visible', gm[0].ids.includes(10), JSON.stringify(gm[0].ids));
+{
+  // Other: a unit's questions in none of its groups (5 Biology rows lose theirs)
+  const bio = []; for (let r = 0; r < rows.length && bio.length < 5; r++) if (CAT.tossups.section[r] === 0) bio.push(r);
+  for (const r of bio) CAT.tossups.section[r] = -1;
+  reset(); api.setCat('Science', true);
+  gm = api.groupModel();
+  const bm = gm.find(m => m.u === 'biology');
+  check('Other comes last among a unit\'s groups', bm && bm.ids.at(-1) === 'o:biology', bm && JSON.stringify(bm.ids));
+  F.sections.add('o:biology'); api.refreshBranchScopes();
+  by = scopeCount();
+  check('picking Other plays only the unit\'s ungrouped questions', by['Science/Biology'] === 5
+    && by['Science/Computer Science'] === 100, JSON.stringify(by));
+  F.sections.add(9);
+  by = scopeCount();
+  check('...alongside a picked group', by['Science/Biology'] === 55, JSON.stringify(by));
+  for (const r of bio) CAT.tossups.section[r] = 0;
+  F.sections.delete(9);
+}
 check('subtype units use the subtype', api.rowUnit('Other Science', 'Math') === 'math'
   && api.rowUnit('Other Fine Arts', 'Film') === 'other_fine_arts' && api.rowUnit('American Literature', 'Drama') === 'american_literature');
 
