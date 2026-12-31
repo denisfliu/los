@@ -398,6 +398,13 @@ export class Game {
     this.queued = { id: p.id, voice: !!p.voice };
     return true;
   }
+  // A player's Clear stats: their finished questions' tally starts over.
+  clearStats(name) {
+    if (!this.totals[name]) return false;
+    delete this.totals[name];
+    this.log({ k: 'clear', name });
+    return true;
+  }
   chat(name, text) {
     const t = String(text || '').trim().slice(0, 300);
     if (!t) return false;

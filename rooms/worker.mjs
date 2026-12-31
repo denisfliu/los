@@ -49,6 +49,7 @@
 //   {t:'cfg', cfg}                    shared settings (reader.js prefsObject
 //                                     keys in ROOM_CFG_KEYS)
 //   {t:'chat', text}
+//   {t:'clear'}                       Clear stats: my tally starts over
 //   {t:'chat_typing', text, open?}    the chat box as typed; open = the box
 //                                     is open (it may be empty), text '' with
 //                                     no open = closed; relayed, never stored
@@ -246,6 +247,7 @@ export class ReaderRoom {
       case 'ended': changed = g.ended_(now) || changed; break;
       case 'answer': changed = g.answer(name, m.text, now, players, lead) || changed; break;
       case 'override': changed = g.override(name, m.res) || changed; break;
+      case 'clear': changed = g.clearStats(name) || changed; break;
       case 'cfg': changed = g.setCfg(name, m.cfg) || changed; break;
       case 'typing': {
         g.setTyping(name, m.text);   // always kept: a time-out judges the latest

@@ -780,6 +780,7 @@ html[data-layout="mobile"] .qh-meta {{ display: none; }}
    room code and connection warnings; narrower pages (no table) keep the
    player chips. */
 .wrap:has(#sessrail:not([hidden])) .roombar .rp {{ display: none; }}
+.sbfoot {{ display: flex; justify-content: flex-end; margin: -10px 0 14px; }}
 .sbcel {{ font-size: 12px; color: var(--muted); margin-top: 6px; text-align: right; }}
 /* The room question's buzz lines (judged + the one being typed), under the
    question until the next one starts. */
@@ -910,6 +911,7 @@ html[data-layout="mobile"] .qh-meta {{ display: none; }}
   <aside class="side" id="sessrail" hidden>
     <div class="roomtimer" id="roomtimer" aria-live="off"></div>
     <div class="scorebox" id="scorebox"></div>
+    <div class="sbfoot"><button class="linkbtn" id="sb-clear">Clear stats</button></div>
     <div class="sidehead"><h3>This session</h3><button class="linkbtn" id="rail-stats">My stats</button></div>
     <div id="rail-list"></div>
   </aside>

@@ -295,6 +295,7 @@ const { buildUnits, slowSpans, SLOW_FACTOR } = globalThis.qbRevealUnits;
   slice('function qhistResult(', '\nfunction qhistAdd('),
   slice('function pillLabels()', '\nfunction syncPills()'),
   slice('// Word fade-in (Reading drawer', '\n// Thin reading-progress line'),
+  slice('// Clear stats: the score table counts from here', '\nfunction sessionStats()'),
   slice('function prefsObject()', '\n// Sentences-read control'),
   slice('const QB_CATS', '\nconst QB_ALTS'),
   slice('/* ---------- uploaded packets', '\nfunction prefetchNext()'),
@@ -308,7 +309,7 @@ globalThis.__api = {
   get saves() { return __saves; }, get queues() { return __queues; }, SLOW: SLOW_FACTOR,
   settings, filters, setPick, $, roomPillsChanged, savePrefs, roomNext, roomSkip, roomPause, roomChatSend, roomTyping,
   upClean, upRegister, get CAT() { return CAT; }, upSets, setQueue(q) { queue = q; qpos = -1; },
-  roomEnter, roomLeave, roomMain, qhistResult, roomChatOpen, roomChatTyping, roomChatClose, roomBuzz, roomSubmit, roomOverride, roomPicks,
+  roomEnter, roomLeave, roomMain, qhistResult, clearStats, roomChatOpen, roomChatTyping, roomChatClose, roomBuzz, roomSubmit, roomOverride, roomPicks,
   boot(cat, id2row, q) { CAT = cat; ID2ROW = id2row; queue = q; qpos = -1; },
 };`,
 ].join('\n');
@@ -507,6 +508,10 @@ const feedText = cl => cl.$('chatlog').children.map(el => String(el.innerHTML).r
   A.roomOverride('C');
   await advance(200);
   check('override back restores Sam', logRow(M, 'q0').res === 'C' && A.room.snap.scores.Sam.pts === pts);
+  K.clearStats();
+  await advance(200);
+  check('Clear stats starts your row over, for everyone', !A.room.snap.scores.Kim && A.room.snap.scores.Sam.pts === pts
+    && feedText(A).includes('Kim cleared their stats'), [JSON.stringify(A.room.snap.scores), feedText(A).slice(0, 2)]);
 
   console.log('game: Next, a dead question');
   check('the next question is announced and every player has it loaded', game(S).queued && game(S).pre
