@@ -96,8 +96,11 @@ button {{ font-family: var(--sans); cursor: pointer; }}
    so the toolbar above spans exactly the two. */
 .wrap:has(#cluepanel.show), .wrap:has(#sessrail:not([hidden])) {{ max-width: 1132px; }}
 .wrap:not([data-view="play"]) #pills {{ display: none; }}
-/* The session column only shows from 1200px (reader.js syncSession,
-   RAIL_MQ). It carries the session score, so the tally line steps aside. */
+/* The session column only shows from 1200px, or 960px in a room, where it
+   is the leaderboard (reader.js syncSession, RAIL_MQ / RAIL_MQ_ROOM). It
+   carries the session score, so the tally line steps aside. A room's column
+   narrows to 240px before the question column does. */
+body[data-room="on"] #sessrail {{ flex: 0 1 300px; min-width: 240px; }}
 .wrap:has(#sessrail:not([hidden])) .sessline {{ display: none; }}
 /* Which layout a control belongs to (mobile.js sets html[data-layout]). */
 html[data-layout="desktop"] .m-only {{ display: none !important; }}
