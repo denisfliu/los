@@ -308,7 +308,7 @@ globalThis.__api = {
   get saves() { return __saves; }, get queues() { return __queues; }, SLOW: SLOW_FACTOR,
   settings, filters, setPick, $, roomPillsChanged, savePrefs, roomNext, roomSkip, roomPause, roomChatSend, roomTyping,
   upClean, upRegister, get CAT() { return CAT; }, upSets, setQueue(q) { queue = q; qpos = -1; },
-  roomEnter, roomLeave, roomMain, qhistResult, roomChatTyping, roomChatClose, roomBuzz, roomSubmit, roomOverride, roomPicks,
+  roomEnter, roomLeave, roomMain, qhistResult, roomChatOpen, roomChatTyping, roomChatClose, roomBuzz, roomSubmit, roomOverride, roomPicks,
   boot(cat, id2row, q) { CAT = cat; ID2ROW = id2row; queue = q; qpos = -1; },
 };`,
 ].join('\n');
@@ -624,27 +624,48 @@ const feedText = cl => cl.$('chatlog').children.map(el => String(el.innerHTML).r
     && JSON.stringify(A.room.snap.scores) === scoresBefore && feedText(K)[0] === 'Ann still here?', [game(S).qn, qnNow, feedText(K)[0]]);
 
   console.log('live chat');
+  A.roomChatOpen();
+  check('opening the chat puts your name at the top of your own feed at once', feedText(A)[0] === 'Ann'
+    && /flive/.test(A.$('chatlog').children[0].className), feedText(A)[0]);
+  await advance(200);
+  check('...and of everyone else\'s', feedText(K)[0] === 'Ann' && /flive/.test(K.$('chatlog').children[0].className), feedText(K)[0]);
   A.$('chatinput').value = 'go'; A.roomChatTyping();
+  check('your own message fills in as you type', feedText(A)[0] === 'Ann go' && A.room.chatLive.size === 1, feedText(A)[0]);
   await advance(40);
   A.$('chatinput').value = 'good g'; A.roomChatTyping();   // inside 100 ms: goes out with the next send
+  check('...on every keystroke', feedText(A)[0] === 'Ann good g');
   await advance(200);
   check('others see a message as it is typed', feedText(K)[0] === 'Ann good g' && /flive/.test(K.$('chatlog').children[0].className),
     feedText(K)[0]);
-  check('...not twice, and not on your own screen', feedText(K).filter(t => t.startsWith('Ann go')).length === 1 && !A.room.chatLive.size);
-  K.$('chatinput').value = 'hi'; K.roomChatSend();
+  check('...one line each', feedText(K).filter(t => t.startsWith('Ann go')).length === 1
+    && feedText(A).filter(t => t.startsWith('Ann go')).length === 1);
+  A.$('chatinput').value = ''; A.roomChatTyping();
   await advance(200);
-  A.$('chatinput').value = 'good game'; A.roomChatSend(); A.roomChatClose();
+  check('an emptied box keeps its line, name only', feedText(A)[0] === 'Ann' && feedText(K)[0] === 'Ann', [feedText(A)[0], feedText(K)[0]]);
+  K.roomChatOpen(); K.$('chatinput').value = 'hi'; K.roomChatTyping(); K.roomChatSend(); K.roomChatClose();
   await advance(200);
-  check('the sent message takes its live line\'s place', feedText(M)[0] === 'Kim hi' && feedText(M)[1] === 'Ann good game'
-    && !/flive/.test(M.$('chatlog').children[1].className) && !M.room.chatLive.size, feedText(M).slice(0, 3));
-  check('...once', feedText(M).filter(t => t === 'Ann good game').length === 1);
-  A.$('chatinput').value = 'nev'; A.roomChatTyping();
+  A.$('chatinput').value = 'good game'; A.roomChatTyping(); A.roomChatSend(); A.roomChatClose();
+  check('a sent message stays where it was typed', feedText(A).filter(t => t === 'Ann good game').length === 1, feedText(A).slice(0, 3));
   await advance(200);
-  const sawNev = feedText(M)[0] === 'Ann nev';
+  for (const [cl, who] of [[M, 'Sam'], [A, 'Ann'], [K, 'Kim']])
+    check('the sent message takes its live line\'s place (' + who + ')', feedText(cl).filter(t => t === 'Ann good game').length === 1
+      && feedText(cl).filter(t => t === 'Kim hi').length === 1 && !feedText(cl).includes('Ann') && !feedText(cl).includes('Kim')
+      && ![...cl.$('chatlog').children].some(el => /flive/.test(el.className)) && !cl.room.chatLive.size && !cl.room.chatPending.length,
+      feedText(cl).slice(0, 4));
+  A.roomChatOpen(); A.$('chatinput').value = 'nev'; A.roomChatTyping();
+  await advance(200);
+  const sawNev = feedText(M)[0] === 'Ann nev' && feedText(A)[0] === 'Ann nev';
+  A.roomChatClose();
+  check('closing the box without sending removes it at once', !feedText(A).includes('Ann nev') && !A.room.chatLive.size);
+  await advance(200);
+  check('...for everyone', sawNev && !feedText(M).includes('Ann nev') && !M.room.chatLive.size);
+  A.roomChatOpen();
+  await advance(200);
+  const sawOpen = feedText(K)[0] === 'Ann';
   A.roomChatClose();
   await advance(200);
-  check('closing the box without sending removes it', sawNev && !feedText(M).includes('Ann nev') && !M.room.chatLive.size);
-  M.$('chatinput').value = 'brb'; M.roomChatTyping();
+  check('an empty box closed takes its name away too', sawOpen && feedText(K)[0] !== 'Ann' && !K.room.chatLive.size);
+  M.roomChatOpen(); M.$('chatinput').value = 'brb'; M.roomChatTyping();
   await advance(200);
   const sawBrb = feedText(K)[0] === 'Sam brb';
   M.netDrop();

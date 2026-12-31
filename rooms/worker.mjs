@@ -49,8 +49,9 @@
 //   {t:'cfg', cfg}                    shared settings (reader.js prefsObject
 //                                     keys in ROOM_CFG_KEYS)
 //   {t:'chat', text}
-//   {t:'chat_typing', text}           the chat box as typed ('' = cleared);
-//                                     relayed, never stored
+//   {t:'chat_typing', text, open?}    the chat box as typed; open = the box
+//                                     is open (it may be empty), text '' with
+//                                     no open = closed; relayed, never stored
 //   {t:'tick'}                        a deadline has passed on my clock
 //   {t:'ended'}                       read-aloud: the audio finished here
 //   {t:'pkt', h, i, of, d, to?}       piece i of an uploaded packet set (hash h),
@@ -64,9 +65,10 @@
 //   {t:'buzz_pending', name, u}       first buzz arrival: stop the reveal
 //   {t:'rejected'}                    your buzz lost (or buzzers were shut)
 //   {t:'typing', name, text}          the buzzer's live answer
-//   {t:'chat_typing', name, text}     a chat message as it's typed (qbreader's
-//                                     live chat); its {t:'chat'} feed line
-//                                     takes its place, '' removes it
+//   {t:'chat_typing', name, text, open?}  a chat box as it's typed (qbreader's
+//                                     live chat): a feed line from the moment
+//                                     it opens; its {t:'chat'} feed line takes
+//                                     its place, '' with no open removes it
 //   {t:'ping', n, ts}                 RTT probe
 //   {t:'full'}                        the room is full (socket closes)
 //   {t:'pkt', from, h, i, of, d}      a piece of an uploaded packet set
@@ -261,11 +263,11 @@ export class ReaderRoom {
       }
       case 'chat_typing': {
         // Relayed as is, never stored. Readers send at most every 100 ms;
-        // anything faster is dropped, except a clear.
-        const text = String(m.text || '').slice(0, 300);
-        if (text && now - (a.chatTypAt || 0) < 50) break;
+        // anything faster is dropped, except a close (no text, not open).
+        const text = String(m.text || '').slice(0, 300), open = !!m.open;
+        if ((text || open) && now - (a.chatTypAt || 0) < 50) break;
         a.chatTypAt = now; this.setAtt(ws, a);
-        this.broadcast({ t: 'chat_typing', name, text }, ws);
+        this.broadcast(open ? { t: 'chat_typing', name, text, open } : { t: 'chat_typing', name, text }, ws);
         break;
       }
       case 'buzz': this.buzz(ws, name, m.u, now); break;
