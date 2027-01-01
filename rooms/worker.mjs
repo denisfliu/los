@@ -121,13 +121,25 @@ export class ReaderRoom {
     let best = null;
     for (const ws of this.ctx.getWebSockets()) {
       const a = this.att(ws);
-      if (a.room) { try { const g = JSON.parse(a.room); if (!best || g.seq > best.seq) best = g; } catch (e) {} }
+      if (!a.room) continue;
+      try {
+        const g = JSON.parse(typeof a.room === 'string' ? a.room : new TextDecoder().decode(a.room));
+        if (!best || g.seq > best.seq) best = g;
+      } catch (e) {}
     }
+    // Past anything a reader has seen, so no screen takes the room's next
+    // states for stale ones (a reader drops a state numbered at or below its
+    // last), even if a save was missed.
+    if (best) best.seq = (best.seq || 0) + 1000;
     this.game = new Game(best);
     return this.game;
   }
+  // Saved as UTF-8 bytes: a string attachment is stored two bytes a
+  // character once any character is past Latin-1 (a curly quote in an
+  // answerline), which put a chatty room over the 16 KB cap; the save then
+  // failed and waking restored an older question.
   persist() {
-    const s = this.game.serialize();
+    const s = new TextEncoder().encode(this.game.serialize());
     for (const ws of this.ctx.getWebSockets()) {
       const a = this.att(ws);
       if (!a.name || a.gone) continue;

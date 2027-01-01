@@ -492,8 +492,11 @@ fluent-button[data-kbd]:not([data-kbd=""])::after {{
 .judge {{ display: none; margin-top: 14px; color: var(--text); }}
 /* qbreader-style buzz lines: a coloured Buzz badge (green accepted, red
    rejected, yellow prompt, blue while answering), who, what they said. */
-.bline {{ font-size: 15px; line-height: 1.55; margin: 2px 0; }}
-.bline fluent-badge {{ vertical-align: 1px; }}
+/* A buzz line: badge, name, answer, verdict badge, centred on one line. */
+.bline {{ display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.35em; row-gap: 2px;
+  font-size: 15px; line-height: 1.55; margin: 2px 0; }}
+.bline fluent-badge {{ flex: none; }}
+.bline .bsaid, .bline .bnote {{ min-width: 0; overflow-wrap: anywhere; }}
 .bline b {{ font-weight: 600; color: var(--bright); }}
 .bline .bnote {{ color: var(--muted); font-size: 14px; }}
 .ansline {{ margin-bottom: 8px; font-size: 15px; }}

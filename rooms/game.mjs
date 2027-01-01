@@ -27,7 +27,8 @@ export const MAX_PLAYERS = 40;
 export const NAME_MAX = 24;
 const FEED_MAX = 80;
 const RECENT_MAX = 60;
-const STATE_BYTES = 12000;        // room state kept on each socket's attachment (cap 16 KB)
+const STATE_BYTES = 12000;        // room state kept on each socket's attachment (cap 16 KB), as UTF-8 bytes
+const utf8Len = s => new TextEncoder().encode(s).length;
 export const MSG_BYTES = 16384;
 export const PKT_BYTES = 65536;   // one piece of an uploaded packet (reader.js UP_CHUNK + framing)
 export const PKT_RE = /^[0-9a-f]{12}$/;
@@ -116,8 +117,8 @@ export class Game {
     let s = JSON.stringify(o);
     // Fit the attachment: drop the oldest feed lines (then the pre-report's
     // slow list) until it does.
-    while (s.length > STATE_BYTES && o.feed.length > 10) { o.feed = o.feed.slice(Math.ceil(o.feed.length / 4)); s = JSON.stringify(o); }
-    if (s.length > STATE_BYTES && o.pre) { o.pre = null; s = JSON.stringify(o); }
+    while (utf8Len(s) > STATE_BYTES && o.feed.length > 10) { o.feed = o.feed.slice(Math.ceil(o.feed.length / 4)); s = JSON.stringify(o); }
+    if (utf8Len(s) > STATE_BYTES && o.pre) { o.pre = null; s = JSON.stringify(o); }
     return s;
   }
 

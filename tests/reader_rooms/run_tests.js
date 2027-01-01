@@ -19,6 +19,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const v8 = require('v8');
 const { checkAnswer } = require('../../lib/js/answer_checker.js');
 const RRmod = require('../../lib/js/reader_room.js');
 
@@ -135,12 +136,13 @@ function makeServer() {
     const c = { lat, live: false, open: true, att: null };
     c.ws = {
       send: m => { if (c.open) addTimer(() => { if (c.open) onmsg(JSON.parse(m)); }, lat); },
+      // Structured clone, sized as the runtime stores it (v8 serialization).
       serializeAttachment(a) {
-        const s = JSON.stringify(a);
-        if (s.length > 16384) throw new Error('attachment over 16 KB: ' + s.length);
-        c.att = s;
+        const b = v8.serialize(a);
+        if (b.length > 16384) { S.attFails = (S.attFails || 0) + 1; throw new Error('attachment over 16 KB: ' + b.length); }
+        c.att = b;
       },
-      deserializeAttachment() { return c.att ? JSON.parse(c.att) : null; },
+      deserializeAttachment() { return c.att ? v8.deserialize(c.att) : null; },
       close() { c.open = false; if (c.live) { c.live = false; S.room.webSocketClose(c.ws); } },
     };
     addTimer(() => { c.live = true; S.conns.push(c); S.room.accept(c.ws, name, cid); onopen && onopen(); }, lat);
@@ -689,6 +691,24 @@ const feedText = cl => cl.$('chatlog').children.map(el => String(el.innerHTML).r
     && feedText(L).includes('Ann still here?'));
   check('late joiner mirrors the room\'s settings', L.settings.wpm === 610);
 
+  console.log('a chatty room sleeps and wakes');
+  {
+    const qn0 = game(S).qn;
+    for (let i = 0; i < 60; i++) { A.$('chatinput').value = 'that’s a “great” buzz — ' + 'é'.repeat(i % 7) + ' ' + 'x'.repeat(120) + i; A.roomChatSend(); await advance(300); }
+    check('every save fits the attachment cap', !S.attFails, S.attFails);
+    check('lines past the room\'s window stay on screen', game(S).feed.length === 80 && feedText(A).length > 80
+      && feedText(A).includes('Kim joined the game') && !game(S).feed.some(x => x.k === 'join' && x.name === 'Kim'),
+      [game(S).feed.length, feedText(A).length]);
+    const seqBefore = A.room.snap.seq;
+    S.hibernate();
+    A.$('chatinput').value = 'awake?'; A.roomChatSend();
+    await advance(300);
+    check('woken, the room is where it was', game(S).qn === qn0, [game(S).qn, qn0]);
+    check('...and readers take its states (not dropped as stale)', A.room.snap.seq > seqBefore && feedText(K)[0] === 'Ann awake?',
+      [A.room.snap.seq, seqBefore, feedText(K)[0]]);
+  }
+
+
   const K2 = makeClient(S, 'Kim', { lat: 30 });
   await advance(1500);
   check('a second Kim is renamed', K2.room.name === 'Kim 2' && A.room.roster.has('Kim 2'));
@@ -880,6 +900,10 @@ const feedText = cl => cl.$('chatlog').children.map(el => String(el.innerHTML).r
     const big = new GAME();
     for (let i = 0; i < 400; i++) big.chat('a', 'x'.repeat(300));
     check('the stored state stays under the attachment cap', big.serialize().length <= 12000, big.serialize().length);
+    const curly = new GAME();
+    for (let i = 0; i < 400; i++) curly.chat('a', 'that’s a great buzz — I had no idea “Pwyll” was Welsh ' + i);
+    const att = v8.serialize({ name: 'a', cid: 'c', room: new TextEncoder().encode(curly.serialize()) });
+    check('a chatty room with curly quotes still fits (as stored)', att.length < 16384, att.length);
   }
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
