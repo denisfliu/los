@@ -33,6 +33,9 @@ jobs:
       - name: Golden render test
         run: python tests/golden/run_golden.py
 
+      - name: Group assignment test
+        run: python tests/section_index/run_tests.py
+
       - name: Answer checker test
         run: node tests/answer_checker/run_tests.js
 

@@ -21,6 +21,15 @@ section map wins. An answer with no entry of its own falls back to where
 the overview mentions it: the section whose blurb and entry notes name it
 most often (Fenrir, named under Tyr and Gleipnir, is Norse). What is
 named nowhere returns None (the reader offers those as each unit's Other).
+
+Units whose groups are traditions (Mythology, Religion) also read the
+question itself, when given: a question left in no group, or in the
+unit's catch-all group of common words ("Symbols, Creatures, and Recurring
+Motifs"), goes to the tradition its text clearly names — a bull tossup
+about Europa, Pasiphae and the Minotaur is Greek. Clearly: 70% or more of
+the tradition names it uses, three at least, two of them different. Names
+are the proper-name answerlines of each tradition's entries (four letters
+or more, in one tradition only), counted where the text capitalizes them.
 """
 import json
 import re
@@ -51,6 +60,9 @@ def bold_core(raw: str) -> str | None:
 
 
 _ARTICLE = re.compile(r'^(?:the|a|an)\s+', re.I)
+_WORD = re.compile(r"[^\W_]+(?:['’][^\W_]+)*")
+# Units whose groups are traditions, so a question's names tell its group.
+_TRADITION_UNITS = ('mythology', 'religion')
 
 
 def _proper(answer: str) -> bool:
@@ -110,6 +122,10 @@ class SectionIndex:
         # unit_slug -> [(section, normalized blurb + entry notes/answerlines)]
         # for the mention fallback.
         self._text: dict[str, list[tuple[str, str]]] = {}
+        # tradition units: slug -> {first word: [(name words, section)]},
+        # and slug -> its catch-all sections of common words
+        self._names: dict[str, dict[str, list[tuple[list[str], str]]]] = {}
+        self._thematic: dict[str, set[str]] = {}
         self._load_work_index(topic_index_path)
         for ov_path in sorted(categories_dir.glob('*/overview.json')):
             try:
@@ -135,6 +151,8 @@ class SectionIndex:
                 self._by_unit[slug] = sm
                 self._lasttok[slug] = self._last_token_index(sm)
                 self._text[slug] = texts
+                if slug in _TRADITION_UNITS:
+                    self._load_names(slug, ov)
 
     def _load_work_index(self, topic_index_path: _Path | None) -> None:
         if topic_index_path is None:
@@ -151,6 +169,58 @@ class SectionIndex:
                 continue
             for key in candidate_keys(surface):
                 self._work_creator.setdefault(key, creator)
+
+    def _load_names(self, slug: str, ov: dict) -> None:
+        owners: dict[str, set[str]] = {}
+        thematic: set[str] = set()
+        for section in ov.get('sections', []):
+            name = section.get('name')
+            if not name:
+                continue
+            raws = []
+            for entry in section.get('entries', []):
+                for e in [entry] + entry.get('works', []):
+                    raws += [e.get('answerline', '')] + [v.get('answerline', '') for v in e.get('variants', [])]
+            raws = [r for r in raws if r]
+            proper = [r for r in raws if _proper(r)]
+            if len(proper) < 0.5 * max(1, len(raws)):
+                thematic.add(name)   # mostly common words: not a tradition
+                continue
+            for r in proper:
+                for key in candidate_keys(r):
+                    if len(key.replace(' ', '')) >= 4:
+                        owners.setdefault(key, set()).add(name)
+        first: dict[str, list[tuple[list[str], str]]] = {}
+        for key, secs in owners.items():
+            if len(secs) == 1:
+                words = key.split()
+                first.setdefault(words[0], []).append((words, next(iter(secs))))
+        self._names[slug] = first
+        self._thematic[slug] = thematic
+
+    def _tradition_of(self, slug: str, text: str) -> str | None:
+        """The tradition a question's text clearly names (see the module
+        docstring), or None."""
+        first = self._names.get(slug)
+        if not first or not text:
+            return None
+        words = [(normalize(m.group(0)), m.group(0)[:1].isupper()) for m in _WORD.finditer(text)]
+        count: dict[str, int] = {}
+        seen: dict[str, set[str]] = {}
+        for i, (w, cap) in enumerate(words):
+            if not cap or w not in first:
+                continue
+            for parts, section in first[w]:
+                if [x for x, _ in words[i:i + len(parts)]] == parts:
+                    count[section] = count.get(section, 0) + 1
+                    seen.setdefault(section, set()).add(' '.join(parts))
+        if not count:
+            return None
+        best = max(count, key=count.get)
+        n = count[best]
+        if n >= 3 and len(seen[best]) >= 2 and n >= 0.7 * sum(count.values()):
+            return best
+        return None
 
     @staticmethod
     def _last_token_index(sm: dict[str, str]) -> dict[str, str]:
@@ -193,16 +263,25 @@ class SectionIndex:
         return u.slug if u else None
 
     def section_for(self, category: str, subcategory: str,
-                    alternate_subcategory: str, answer: str):
+                    alternate_subcategory: str, answer: str, text: str = ''):
         """Return (unit_slug, section_name) or None. `answer` may carry
         qbreader bold-underline markup; the bold core is used as an extra
-        candidate."""
+        candidate. `text`, the question (a bonus's lead-in and part), lets a
+        tradition unit place a common-word answer by the names it uses."""
         slug = self.unit_slug(category, subcategory, alternate_subcategory)
         if slug is None:
             return None
         sm = self._by_unit.get(slug)
         if not sm:
             return None
+        hit = self._answer_section(slug, sm, answer)
+        if text and slug in self._names and (hit is None or hit[1] in self._thematic[slug]):
+            section = self._tradition_of(slug, text)
+            if section is not None:
+                return (slug, section)
+        return hit
+
+    def _answer_section(self, slug: str, sm: dict, answer: str):
         # Candidate keys: sanitized answerline (primary + accepted alts),
         # plus the bold-underline core if the raw answer carries markup.
         keys = candidate_keys(_TAG.sub('', answer))

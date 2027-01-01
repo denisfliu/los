@@ -210,8 +210,8 @@ def stage_catalog_and_answerlines(conn, slug_map: dict[str, str]) -> dict:
     section_values: list[list[str]] = []   # [unit_slug, section_name] pairs
     section_ids: dict[tuple, int] = {}
 
-    def section_id(category, subcategory, alt, answer):
-        hit = section_index.section_for(category, subcategory, alt, answer)
+    def section_id(category, subcategory, alt, answer, text=''):
+        hit = section_index.section_for(category, subcategory, alt, answer, text)
         if hit is None and kb:
             rec = kb.record(category, subcategory, alt, answer)
             if rec:
@@ -288,7 +288,8 @@ def stage_catalog_and_answerlines(conn, slug_map: dict[str, str]) -> dict:
         # bold-underline core.
         san_col = "answer_sanitized" if table == "tossups" else "answers_sanitized"
         raw_col = "answer" if table == "tossups" else "answers"
-        q_sel = ", question_sanitized AS q_san" if table == "tossups" else ""
+        q_sel = (", question_sanitized AS q_san" if table == "tossups"
+                 else ", leadin_sanitized AS lead_san, parts_sanitized AS parts_san")
         rows = conn.execute(
             f"SELECT id, set_name, packet_number, number, category, "
             f"subcategory, alternate_subcategory, difficulty, "
@@ -317,7 +318,8 @@ def stage_catalog_and_answerlines(conn, slug_map: dict[str, str]) -> dict:
                 # section join reads the raw (marked-up) answer
                 cols["section"].append(section_id(
                     r["category"], r["subcategory"],
-                    r["alternate_subcategory"], r["ans_raw"] or ""))
+                    r["alternate_subcategory"], r["ans_raw"] or "",
+                    r["q_san"] or ""))
                 # drill key = bold-underline core of the raw answer (matches
                 # the reader's LOG entries via the shared answerKey logic)
                 cols["answerline"].append(
@@ -325,10 +327,13 @@ def stage_catalog_and_answerlines(conn, slug_map: dict[str, str]) -> dict:
             else:
                 answers.append(json.loads(r["ans_san"] or "[]"))
                 raw_parts = json.loads(r["ans_raw"] or "[]")
+                part_text = json.loads(r["parts_san"] or "[]")
+                lead = r["lead_san"] or ""
                 cols["section"].append([
                     section_id(r["category"], r["subcategory"],
-                               r["alternate_subcategory"], p or "")
-                    for p in raw_parts])
+                               r["alternate_subcategory"], p or "",
+                               lead + " " + (part_text[k] if k < len(part_text) and part_text[k] else ""))
+                    for k, p in enumerate(raw_parts)])
                 cols["answerline"].append(-1)   # tossups-only; keep rectangular
         catalog[table] = cols
         answerlines[table] = answers
